@@ -1,6 +1,6 @@
 # Core Echo · 熔核回响（Godot 4.7.2 原型）
 
-俯视角肉鸽动作原型，对应 `D:\DSH CODE\熔核回响-肉鸽游戏设计文档-v1.md` 的可玩部分。
+俯视角肉鸽动作原型（Godot 4.7.2）。本文档记录当前可玩范围、操作、数值与已知限制；这是原型，不是完整游戏。
 
 - **打起来爽**：伤害数字分档、溢出链、分级顿帧与震屏、15 连击清屏冲击环
 - **一直变强**：局内升级三选一（12 张卡）、局外碎片祭坛（3 项永久升级 + `save.json`）
@@ -13,11 +13,11 @@
 
 ## 怎么跑
 
-双击 `run.cmd`（改代码双击 `edit.cmd`，F5 运行）。
+需要 Godot 4.7.x 标准版（无需 .NET 版），本仓库不随附引擎。项目可以放在任意路径。
 
-> ⚠️ 本机装了「游戏加加 / GamePP」，它把 `GPP64.dll` 注入名字含 `Godot` 的进程，导致启动即崩（`0xC0000005`）。
-> 所以引擎被复制成 **`D:\DSH CODE\tools\godot\Godot4.exe`**，两个 `.cmd` 都指向它。别改回原名。
-> 彻底解决：把该目录加进 GamePP 白名单，或卸载 GamePP。
+1. 让 `run.cmd` / `edit.cmd` 能找到引擎：设置环境变量 `GODOT_EXE` 指向本机的 Godot 4.7.x 可执行文件，或把 `godot4.exe` 加入 `PATH`。
+2. 双击 `run.cmd` 运行，`edit.cmd` 打开编辑器（F5 运行）；也可以直接执行 `godot --path .` 或 `godot --editor --path .`。
+3. 首次在新 clone 上不要直接跑 `--selftest`：先执行一次 `godot --headless --path . --import` 生成脚本类缓存（`verify.ps1` 会自动完成这一步）。
 
 ## 操作
 
@@ -110,14 +110,14 @@ core-echo/
 │  ├─ models/             # blade.glb / grunt.glb / elite.glb（减面 + 1024 贴图）
 │  ├─ art/                # bg_market / bg_corridor / bg_overload（概念图，做弹窗背景）
 │  └─ fx/                 # 8 张黑底特效贴图（火花/环/连线/碎裂/裂纹/残影/噪点/熔池）
-├─ verify.ps1             # 一键验证（自测 + 存档 + 窗口启动 + 存档未污染）
-├─ run.cmd / edit.cmd     # 指向改名后的 Godot4.exe
+├─ verify.ps1             # 一键验证（导入 + 自测 + 存档 + 窗口启动 + 存档未污染）
+├─ run.cmd / edit.cmd     # 从 GODOT_EXE 或 PATH 解析 Godot 后启动项目
 └─ save.json              # 首次死亡结算后生成
 ```
 
 ## 美术资产
 
-来源：`D:\DSH CODE\熔核回响-美术资产`（腾讯混元 3D 生成 + 概念图生成，原始文件保留原地不动）。
+来源：腾讯混元 3D 生成 + 概念图生成。处理后的资产已随仓库入库；原始设计与中间文件不在仓库内。
 模型原始面数与体积无法直接用：三个 500k 面模型先减面到 30k–55k，贴图统一压到 1024，再复制进工程：
 
 | 资产 | 原始 | 入工程后 | 用途 | 接入点 |
@@ -147,7 +147,6 @@ core-echo/
 资产管线（一次性，产物已入库，重跑需要 npm 网络）：
 
 ```bash
-export npm_config_cache="D:/DSH CODE/core-echo/.npm-cache"   # 沙箱外的默认缓存不可写
 npx --yes @gltf-transform/cli@4.5.1 simplify in.glb out.glb --ratio 0.06 --error 0.001
 npx --yes @gltf-transform/cli@4.5.1 resize   out.glb out2.glb --width 1024 --height 1024
 ```
@@ -162,45 +161,52 @@ npx --yes @gltf-transform/cli@4.5.1 resize   out.glb out2.glb --width 1024 --hei
 
 ## 验证
 
+需要 Godot 4.7.x。先设置 `GODOT_EXE`，或把 `godot4.exe` 加入 `PATH`；脚本会从自身位置解析项目根目录，并在测试前备份、测试后恢复已有的 `save.json`。
+
 一键（推荐）：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "D:\DSH CODE\core-echo\verify.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
+# 机器没有图形界面时，只跑导入 + 两个 headless 自测 + 错误扫描：
+powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1 -SkipWindowed
 ```
 
 逐步：
 
 ```powershell
-G="D:\DSH CODE\tools\godot\Godot4.exe"
+$G = $env:GODOT_EXE   # 或本机 Godot 4.7.x 可执行文件的完整路径
 
-# 1) 战斗与系统自测（数值随随机抽卡浮动，kills 25–27 / level 3–4）
-& $G --headless --path "D:\DSH CODE\core-echo" -- --selftest
+# 0) 新 clone 首次运行：生成 .godot 脚本类缓存
+& $G --headless --path . --import
+
+# 1) 战斗与系统自测（依赖实时物理帧的冒烟测试；kills 等数值每次略有浮动，只看 PASS/FAIL）
+& $G --headless --path . -- --selftest
 # > SELFTEST kills=27 best_combo=19 best_damage=315 power=2.35 level=4 owned=3
 #            overflow=16 sweeps=1 dash=true elite=true deck=true pause=true
 # > SELFTEST PASS
 
 # 2) 存档自测（购买→写盘→重载→涨价→买不起）
-& $G --headless --path "D:\DSH CODE\core-echo" -- --testmeta
+& $G --headless --path . -- --testmeta
 # > METATEST buy=true state=true reload=true cost=true broke=true
 # > METATEST PASS
 
 # 3) 窗口模式启动（抓启动崩溃）
-& $G --path "D:\DSH CODE\core-echo" --quit-after 180   # 退出码 0
+& $G --path . --quit-after 180   # 退出码 0
 
 # 4) 截图（需要窗口）
-& $G --path "D:\DSH CODE\core-echo" -- --shot    # 战斗（含范围环、精英、提示）
-& $G --path "D:\DSH CODE\core-echo" -- --cards   # 升级三选一
-& $G --path "D:\DSH CODE\core-echo" -- --meta    # 熔核祭坛
-& $G --path "D:\DSH CODE\core-echo" -- --death   # 死亡结算
-& $G --path "D:\DSH CODE\core-echo" -- --gallery # 资产陈列（真人视角看模型与武器）
-& $G --path "D:\DSH CODE\core-echo" -- --fx      # 特效陈列（环/碎裂/裂纹/火花/连线同屏）
+& $G --path . -- --shot    # 战斗（含范围环、精英、提示）
+& $G --path . -- --cards   # 升级三选一
+& $G --path . -- --meta    # 熔核祭坛
+& $G --path . -- --death   # 死亡结算
+& $G --path . -- --gallery # 资产陈列（真人视角看模型与武器）
+& $G --path . -- --fx      # 特效陈列（环/碎裂/裂纹/火花/连线同屏）
 ```
 
 自测断言覆盖：有击杀、连击成立、升级与选卡生效、**溢出链真的传导**、**清屏真的触发**、
 **冲刺无敌真的挡伤害**、**精英属性正确**、**卡池 12 张且保底给传说**、**暂停时敌人不移动**。
 测试全程不写 `save.json`（`_on_death` 与自测路径都跳过存档）。
 
-截图（`docs/capture_shots.sh` 一次跑完，输出到 `docs/screens/`）：
+截图（WSL / Git Bash 下运行 `docs/capture_shots.sh`，通过 `GODOT_EXE` 指向 Godot 4，或让 `godot4` / `godot` 在 `PATH` 中；需有图形显示环境。一次跑完，输出到 `docs/screens/`）：
 
 | 文件 | 内容 |
 | --- | --- |

@@ -1,14 +1,11 @@
 @echo off
 setlocal
-rem Godot lives under D:\DSH CODE\tools\godot. It is deliberately renamed to Godot4.exe:
-rem "游戏加加 / GamePP" injects GPP64.dll into binaries whose name it recognises as a
-rem game engine and crashes them (0xC0000005) on this machine.
-set "GODOT=D:\DSH CODE\tools\godot\Godot4.exe"
-if not exist "%GODOT%" (
-  set "GODOT=D:\DSH CODE\tools\godot\Godot_v4.7.2-stable_win64.exe"
-)
-if not exist "%GODOT%" (
-  echo [!] Godot not found under D:\DSH CODE\tools\godot
+rem Use GODOT_EXE if set, otherwise find a Godot 4 executable on PATH.
+set "GODOT=%GODOT_EXE%"
+if not defined GODOT for /f "delims=" %%P in ('where godot4.exe 2^>nul') do if not defined GODOT set "GODOT=%%P"
+if not defined GODOT for /f "delims=" %%P in ('where godot.exe 2^>nul') do if not defined GODOT set "GODOT=%%P"
+if not defined GODOT (
+  echo [!] Godot 4 not found. Set GODOT_EXE to the full path of Godot 4.7.x, or add it to PATH.
   pause
   exit /b 1
 )

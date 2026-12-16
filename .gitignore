@@ -1,0 +1,7 @@
+# Godot import cache and editor-generated state
+.godot/
+
+# Runtime save written on death
+save.json
+save.json.tmp
+*.tmp
